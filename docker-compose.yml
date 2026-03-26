@@ -1,0 +1,26 @@
+services:
+  # 1. SERVIDOR WEB (NGINX)
+  # Serve apenas o conteúdo de 'docs_server' (HTMLs e a pasta static gerada)
+  web:
+    image: nginx:alpine
+    container_name: dbt_docs_web
+    restart: always
+    ports:
+      - "8511:80"  # Acesse via http://seu-ip-servidor
+    volumes:
+      # Mapeia a pasta atual (docs_server) para a raiz do Nginx
+      - .:/usr/share/nginx/html
+
+  # 2. GERADOR (PYTHON)
+  # Roda o script e morre. Ele precisa ver a pasta pai (dbt)
+  builder:
+    build: .
+    image: dbt_docs_builder:latest
+    container_name: dbt_docs_builder
+    network_mode: host
+    volumes:
+      - .:/app/docs_server
+      - /projetos/dbt/:/app/dbt
+    env_file:
+      - .env
+    command: python3 docs_server/build_docs.py

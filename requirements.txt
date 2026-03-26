@@ -1,0 +1,11 @@
+# --- DBT ---
+dbt-core
+dbt-postgres>=1.7.0
+
+# Data Quality
+elementary-data
+
+# --- UTILITÁRIOS ---
+# Garante compatibilidade com templates jinja do dbt
+MarkupSafe>=2.0
+markdown

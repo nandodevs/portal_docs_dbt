@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"/>
+<meta http-equiv="Pragma" content="no-cache"/>
+<meta http-equiv="Expires" content="0"/>
+<title>Portal de Documentação</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  body {
+    font-family: system-ui, sans-serif;
+    background: linear-gradient(135deg, #0B5D38, #1A7F4A);
+    color: white; min-height: 100vh; margin: 0;
+    display: flex; flex-direction: column;
+  }
+  /* ── Layout ── */
+  .portal-wrap { flex: 1; padding: 40px 40px 24px; display: flex; flex-direction: column; }
+  header { text-align: center; margin-bottom: 28px; }
+  header h1 { margin: 0 0 6px; font-size: 2rem; }
+  header p  { margin: 0; opacity: .8; font-size: .95rem; }
+  .top-bar  { display:flex; gap:12px; flex-wrap:wrap; margin-bottom:28px; align-items:center; }
+  .search   { flex:1; min-width:200px; padding:10px 16px; border-radius:8px; border:none; font-size:1rem; }
+  .filters  { display:flex; gap:8px; flex-wrap:wrap; }
+  .filters button {
+    padding:8px 18px; border-radius:20px; border:2px solid white;
+    background:transparent; color:white; cursor:pointer; font-weight:bold; transition:all .2s;
+  }
+  .filters button:hover, .filters button.active { background:rgba(255,255,255,.2); }
+  .projects-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(290px,1fr)); gap:20px; }
+  footer {
+    text-align:center; padding: 16px 40px;
+    font-size:.82rem; color:rgba(255,255,255,.5);
+    background:rgba(0,0,0,.15);
+    position: sticky; bottom: 0;
+  }
+  /* ── Cards ── */
+  .project-card {
+    background:#E6F4EC; color:#2F4F42; border-radius:12px; padding:20px;
+    position:relative; display:flex; flex-direction:column; gap:10px; cursor:pointer;
+    transition:transform .25s, box-shadow .25s;
+    box-shadow:0 4px 6px rgba(0,0,0,.1); animation:fadeUp .4s ease;
+  }
+  .project-card:hover { transform:translateY(-5px); box-shadow:0 12px 24px rgba(0,0,0,.2); }
+  @keyframes fadeUp { from { opacity:0; transform:translateY(16px); } to { opacity:1; transform:none; } }
+  .favorite { position:absolute; top:12px; right:12px; cursor:pointer; font-size:1.2rem; user-select:none; }
+  .icon { font-size:2rem; }
+  .card-header { display:flex; align-items:center; gap:8px; }
+  .tag { background:#0B5D38; color:white; border-radius:12px; padding:2px 10px; font-size:.78rem; font-weight:bold; }
+  .status { width:11px; height:11px; border-radius:50%; margin-left:auto; flex-shrink:0; }
+  .status.healthy { background:#2ECC71; box-shadow:0 0 6px #2ECC71; }
+  .status.error   { background:#E74C3C; box-shadow:0 0 6px #E74C3C; }
+  .status.warning { background:#F1C40F; box-shadow:0 0 6px #F1C40F; }
+  h2 { margin:0; font-size:1.05rem; }
+  .desc { margin:0; font-size:.82rem; opacity:.7; }
+  .metrics { display:flex; gap:12px; flex-wrap:wrap; }
+  .metrics div { display:flex; flex-direction:column; align-items:center; min-width:48px; }
+  .metric-number { font-size:1.15rem; font-weight:bold; }
+  .metric-number.error-num { color:#C0392B; }
+  .metric-number.warn-num  { color:#D35400; }
+  .metric-label { font-size:.72rem; opacity:.65; }
+  .card-btn {
+    background:#0B5D38; color:white; border:none; border-radius:8px;
+    padding:10px; font-size:.9rem; font-weight:bold; cursor:pointer;
+    margin-top:auto; transition:background .2s; width:100%;
+  }
+  .card-btn:hover { background:#1A7F4A; }
+  /* ── Overlay ── */
+  .overlay {
+    display:none; position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:100;
+  }
+  .overlay.open { display:flex; justify-content:flex-end; }
+  /* ── Drawer ── */
+  .drawer {
+    display:none; width:min(680px, 90vw); height:100%;
+    background:#fff; flex-direction:column;
+    transform:translateX(100%); transition:transform .25s ease; overflow:hidden;
+  }
+  .overlay.open .drawer.active {
+    display:flex; transform:translateX(0);
+  }
+  .drawer-header {
+    background:#0B5D38; padding:18px 20px 14px; flex-shrink:0;
+  }
+  .drawer-header-top { display:flex; align-items:center; gap:10px; margin-bottom:6px; }
+  .drawer-icon  { font-size:1.5rem; }
+  .drawer-title { font-size:1.1rem; font-weight:600; color:#fff; }
+  .drawer-badge {
+    font-size:.75rem; padding:2px 10px; border-radius:10px;
+    background:rgba(255,255,255,.2); color:#fff; font-weight:500;
+  }
+  .drawer-close {
+    margin-left:auto; background:rgba(255,255,255,.15); border:none; color:#fff;
+    width:28px; height:28px; border-radius:50%; cursor:pointer; font-size:1rem;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .drawer-close:hover { background:rgba(255,255,255,.3); }
+  .drawer-meta { font-size:.78rem; color:rgba(255,255,255,.7); }
+  .drawer-status-pill {
+    display:inline-block; padding:1px 8px; border-radius:8px; font-weight:600; font-size:.72rem;
+  }
+  .drawer-status-pill.healthy { background:#2ECC71; color:#0a4a1a; }
+  .drawer-status-pill.error   { background:#E74C3C; color:#fff; }
+  .drawer-status-pill.warning { background:#F1C40F; color:#5a3d00; }
+  .drawer-body { flex:1; overflow-y:auto; padding:20px; display:flex; flex-direction:column; gap:20px; }
+  .drawer-section { display:flex; flex-direction:column; gap:10px; }
+  .section-label {
+    font-size:.72rem; font-weight:700; color:#888;
+    text-transform:uppercase; letter-spacing:.06em;
+  }
+  /* ── Quality grid ── */
+  .quality-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; }
+  .q-card {
+    background:#f5f5f3; border-radius:8px; padding:10px 8px;
+    display:flex; flex-direction:column; align-items:center; gap:3px;
+  }
+  .q-num { font-size:1.4rem; font-weight:600; color:#2F4F42; }
+  .q-num.ok     { color:#27ae60; }
+  .q-num.red    { color:#C0392B; }
+  .q-num.orange { color:#D35400; }
+  .q-lbl { font-size:.72rem; color:#888; }
+  .progress-wrap { margin-top:4px; }
+  .progress-label { display:flex; justify-content:space-between; font-size:.78rem; color:#888; margin-bottom:4px; }
+  .progress-bar { height:6px; border-radius:3px; background:#e0e0e0; overflow:hidden; }
+  .progress-fill { height:100%; border-radius:3px; background:#2ECC71; transition:width .4s; }
+  .progress-fill.red { background:#E74C3C; }
+  /* ── README ── */
+  .readme-section { flex:1; }
+  .readme-content {
+    font-size:.88rem; color:#333; line-height:1.7;
+    border:1px solid #e8e8e8; border-radius:8px; padding:16px 20px;
+    background:#fafaf8; overflow-y:auto; max-height:55vh;
+  }
+  .readme-content h1 { font-size:1.2rem; font-weight:600; color:#1a3a2a; margin:0 0 12px; padding-bottom:8px; border-bottom:1px solid #e0e0e0; }
+  .readme-content h2 { font-size:1rem; font-weight:600; color:#1a3a2a; margin:16px 0 8px; }
+  .readme-content h3 { font-size:.92rem; font-weight:600; color:#2a4a3a; margin:12px 0 6px; }
+  .readme-content p  { margin:0 0 10px; }
+  .readme-content ul, .readme-content ol { padding-left:20px; margin:0 0 10px; }
+  .readme-content li { margin-bottom:4px; }
+  .readme-content code {
+    background:#eef2ee; padding:1px 5px; border-radius:3px;
+    font-family:monospace; font-size:.82rem; color:#1a3a2a;
+  }
+  .readme-content pre {
+    background:#1e2d1e; color:#c8e6c9; padding:12px 14px;
+    border-radius:6px; overflow-x:auto; font-size:.8rem; margin:10px 0;
+  }
+  .readme-content pre code { background:none; color:inherit; padding:0; }
+  .readme-content table { border-collapse:collapse; width:100%; margin:10px 0; font-size:.82rem; }
+  .readme-content th { background:#e8f0e8; padding:6px 10px; text-align:left; border:1px solid #d0dcd0; }
+  .readme-content td { padding:5px 10px; border:1px solid #e0e8e0; }
+  .readme-content tr:nth-child(even) td { background:#f4f8f4; }
+  .readme-content a { color:#0B5D38; }
+  .readme-empty, .readme-error { color:#888; font-style:italic; }
+  .readme-pre { white-space:pre-wrap; font-size:.82rem; }
+  /* ── Drawer footer ── */
+  .drawer-footer {
+    padding:14px 20px; border-top:1px solid #e8e8e8; flex-shrink:0; background:#fff;
+  }
+  .report-btn {
+    display:block; text-align:center; background:#0B5D38; color:#fff;
+    padding:12px; border-radius:8px; text-decoration:none; font-weight:bold;
+    font-size:.92rem; transition:background .2s;
+  }
+  .report-btn:hover { background:#1A7F4A; }
+</style>
+</head>
+<body>
+<div class="portal-wrap">
+  <header>
+    <h1>🌿 Portal de Documentação</h1>
+    <p>Monitoramento de pipelines, qualidade e documentação DBT</p>
+  </header>
+  <div class="top-bar">
+    <input type="text" id="search" placeholder="Buscar projeto..." class="search" oninput="buscar()"/>
+    <div class="filters">
+      <button onclick="filtrar('all',this)" class="active">Todos</button>
+      <button onclick="filtrar('setor',this)">setor</button>
+      <button onclick="filtrar('Datas',this)">Datas</button>
+      <button onclick="filtrar('Dados',this)">Dados</button>
+    </div>
+  </div>
+  <div class="projects-grid" id="grid">
+        <div class="project-card" data-tag="Datas" data-title="Calendario"
+             onclick="openDrawer('calendario')">
+          <div class="favorite" onclick="event.stopPropagation();toggleFavorite(this)">⭐</div>
+          <div class="icon">📅</div>
+          <div class="card-header">
+            <span class="tag">Datas</span>
+            <span class="status healthy" title="healthy"></span>
+          </div>
+          <h2>Calendario</h2>
+          <p class="desc">Projeto: <strong>dbt_calendario</strong></p>
+          <div class="metrics">
+            <div><span class="metric-number">42</span>
+                 <span class="metric-label">testes</span></div>
+            <div><span class="metric-number error-num">0</span>
+                 <span class="metric-label">falhas</span></div>
+            <div><span class="metric-number warn-num">0</span>
+                 <span class="metric-label">warnings</span></div>
+            <div><span class="metric-number">2026-03-26</span>
+                 <span class="metric-label">update</span></div>
+          </div>
+          <button class="card-btn">Ver detalhes →</button>
+        </div>
+        <div class="project-card" data-tag="Dados" data-title="Projeto de Teste 3"
+             onclick="openDrawer('projeto_teste_3')">
+          <div class="favorite" onclick="event.stopPropagation();toggleFavorite(this)">⭐</div>
+          <div class="icon">📊</div>
+          <div class="card-header">
+            <span class="tag">Dados</span>
+            <span class="status error" title="error"></span>
+          </div>
+          <h2>Projeto de Teste 3</h2>
+          <p class="desc">Projeto: <strong>dbt_projeto_teste_3</strong></p>
+          <div class="metrics">
+            <div><span class="metric-number">8</span>
+                 <span class="metric-label">testes</span></div>
+            <div><span class="metric-number error-num">1</span>
+                 <span class="metric-label">falhas</span></div>
+            <div><span class="metric-number warn-num">0</span>
+                 <span class="metric-label">warnings</span></div>
+            <div><span class="metric-number">2026-03-26</span>
+                 <span class="metric-label">update</span></div>
+          </div>
+          <button class="card-btn">Ver detalhes →</button>
+        </div>
+        <div class="project-card" data-tag="setor" data-title="projeto setor"
+             onclick="openDrawer('projeto_setor')">
+          <div class="favorite" onclick="event.stopPropagation();toggleFavorite(this)">⭐</div>
+          <div class="icon">📈</div>
+          <div class="card-header">
+            <span class="tag">setor</span>
+            <span class="status error" title="error"></span>
+          </div>
+          <h2>Projeto setor</h2>
+          <p class="desc">Projeto: <strong>projeto_setor</strong></p>
+          <div class="metrics">
+            <div><span class="metric-number">143</span>
+                 <span class="metric-label">testes</span></div>
+            <div><span class="metric-number error-num">13</span>
+                 <span class="metric-label">falhas</span></div>
+            <div><span class="metric-number warn-num">18</span>
+                 <span class="metric-label">warnings</span></div>
+            <div><span class="metric-number">2026-03-26</span>
+                 <span class="metric-label">update</span></div>
+          </div>
+          <button class="card-btn">Ver detalhes →</button>
+        </div></div>
+</div>
+
+<footer>© 2026 SisData • DataOps Portal</footer>
+
+<div class="overlay" id="overlay" onclick="closeOnBg(event)">
+  
+        <div class="drawer" id="drawer-calendario">
+          <div class="drawer-header">
+            <div class="drawer-header-top">
+              <span class="drawer-icon">📅</span>
+              <span class="drawer-title">Calendario</span>
+              <span class="drawer-badge">Datas</span>
+              <button class="drawer-close" onclick="closeDrawer()">✕</button>
+            </div>
+            <div class="drawer-meta">
+              dbt_calendario &nbsp;•&nbsp; atualizado em 2026-03-26
+              &nbsp;•&nbsp;
+              <span class="drawer-status-pill healthy">healthy</span>
+            </div>
+          </div>
+          <div class="drawer-body">
+            <div class="drawer-section">
+              <div class="section-label">Resumo de qualidade</div>
+              <div class="quality-grid">
+                <div class="q-card"><span class="q-num">42</span><span class="q-lbl">testes</span></div>
+                <div class="q-card"><span class="q-num ok">42</span><span class="q-lbl">passando</span></div>
+                <div class="q-card"><span class="q-num red">0</span><span class="q-lbl">falhas</span></div>
+                <div class="q-card"><span class="q-num orange">0</span><span class="q-lbl">warnings</span></div>
+              </div>
+              <div class="progress-wrap">
+                <div class="progress-label">
+                  <span>Testes passando</span><span>100%</span>
+                </div>
+                <div class="progress-bar">
+                  <div class="progress-fill "
+                       style="width:100%"></div>
+                </div>
+              </div>
+            </div>
+            <div class="drawer-section readme-section">
+              <div class="section-label">Documentação do projeto</div>
+              <div class="readme-content"><h1 id="projeto-calendario-gold-layer">📅 Projeto: Calendário (Gold Layer)</h1>
+<h2 id="visao-geral">📌 Visão Geral</h2>
+<p>Este projeto automatiza a extração, transformação e reporte de dados. Ele substitui um script Python monolítico por uma arquitetura moderna de dados (Modern Data Stack), garantindo governança, qualidade e observabilidade.</p>
+<p>O modelo foi construído para substituir o antigo script Python <code>Code1</code>, integrando a lógica de negócio diretamente no ciclo de vida do armazém de dados.</p>
+<h2 id="funcionalidades-principais">🚀 Funcionalidades Principais</h2>
+<ul>
+<li><strong>Série Temporal Automática:</strong> Cobre de <code>2020-01-01</code> até o último dia do mês corrente (D+30 aprox).</li>
+<li><strong>Campos Dinâmicos:</strong> Atributos como <code>dias_para_hoje</code> e <code>data_atual</code> (string 'ATUAL' ou data formatada) que se ajustam a cada execução.</li>
+<li><strong>Calendário Fiscal:</strong> Implementação customizada de Ano Fiscal (Novembro a Outubro).</li>
+<li><strong>Sazonalidade:</strong> Identificação de estações do ano no Hemisfério Sul (Brasil).</li>
+<li><strong>Indicadores de Negócio:</strong> Flags de Dia Útil, Fim de Semana e Feriados (baseado na tabela de referência).</li>
+</ul>
+<h2 id="arquitetura-e-linhagem">🏗️ Arquitetura e Linhagem</h2>
+<p>O modelo utiliza uma estrutura de CTEs (Common Table Expressions) para garantir performance e legibilidade:<br />
+1. <strong>Spine:</strong> Geração da série de datas usando <code>generate_series</code>.<br />
+2. <strong>Nomes:</strong> Arrays para tradução de meses e dias da semana para Português.<br />
+3. <strong>Base:</strong> Extração de componentes básicos de data.<br />
+4. <strong>Dates:</strong> Cálculo de flags e lógica fiscal.</p>
+<h2 id="configuracoes-dbt">🛠️ Configurações dbt</h2>
+<ul>
+<li><strong>Materialização:</strong> <code>table</code> (reconstruída totalmente a cada run para atualizar campos dinâmicos).</li>
+<li><strong>Schema:</strong> <code>data_gold</code></li>
+<li><strong>Tags:</strong> <code>['gold', 'calendario']</code></li>
+<li><strong>Post-hook:</strong> Execução de <code>ANALYZE</code> para otimização de consultas após a carga.</li>
+</ul>
+<h2 id="dicionario-de-dados-principais-campos">📖 Dicionário de Dados (Principais Campos)</h2>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Coluna</th>
+<th style="text-align: left;">Tipo</th>
+<th style="text-align: left;">Descrição</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>data</code></td>
+<td style="text-align: left;">DATE</td>
+<td style="text-align: left;">Chave primária (YYYY-MM-DD).</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>data_atual</code></td>
+<td style="text-align: left;">STRING</td>
+<td style="text-align: left;">Retorna 'ATUAL' se for a data de hoje, ou a data formatada.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>dia_util_flag</code></td>
+<td style="text-align: left;">BOOLEAN</td>
+<td style="text-align: left;"><code>True</code> se for segunda a sexta e não for feriado.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>ano_fiscal</code></td>
+<td style="text-align: left;">STRING</td>
+<td style="text-align: left;">Descrição no formato 'FY 2024-2025'.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>trimestre_fiscal_numero</code></td>
+<td style="text-align: left;">INT</td>
+<td style="text-align: left;">Trimestre de 1 a 4 (Início em Novembro).</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>estacao_sul_nome</code></td>
+<td style="text-align: left;">STRING</td>
+<td style="text-align: left;">Estação vigente (VERAO, OUTONO, INVERNO, PRIMAVERA).</td>
+</tr>
+</tbody>
+</table>
+<h2 id="qualidade-de-dados">🧪 Qualidade de Dados</h2>
+<p>Este modelo possui testes rigorosos configurados no <code>schema.yml</code>:<br />
+- <strong>Unicidade e Não-Nulidade:</strong> Garantidos na coluna <code>data</code>.<br />
+- <strong>Valores Aceitos:</strong> Testes em colunas como <code>trimestre_fiscal_numero</code> (1-4) e <code>mes_numero</code> (1-12).<br />
+- <strong>Integridade:</strong> Comparação com datas futuras para garantir que o calendário não fique defasado.</p>
+<h2 id="como-executar">💻 Como Executar</h2>
+<p>Para atualizar a dimensão manualmente via CLI:</p>
+<pre><code class="language-bash">dbt run --select dim_calendario
+</code></pre>
+<p>Este comando é orquestrado diariamente via <strong>Airflow</strong> para garantir que o campo <code>dias_para_hoje</code> esteja sempre correto.</p></div>
+            </div>
+          </div>
+          <div class="drawer-footer">
+            <a href="/static/calendario/elementary_report.html?v=1774559901"
+               class="report-btn" target="_blank">
+              Ver relatório →
+            </a>
+          </div>
+        </div>
+        <div class="drawer" id="drawer-projeto_teste_3">
+          <div class="drawer-header">
+            <div class="drawer-header-top">
+              <span class="drawer-icon">📊</span>
+              <span class="drawer-title">Projeto de Teste 3</span>
+              <span class="drawer-badge">Dados</span>
+              <button class="drawer-close" onclick="closeDrawer()">✕</button>
+            </div>
+            <div class="drawer-meta">
+              dbt_projeto_teste_3 &nbsp;•&nbsp; atualizado em 2026-03-26
+              &nbsp;•&nbsp;
+              <span class="drawer-status-pill error">error</span>
+            </div>
+          </div>
+          <div class="drawer-body">
+            <div class="drawer-section">
+              <div class="section-label">Resumo de qualidade</div>
+              <div class="quality-grid">
+                <div class="q-card"><span class="q-num">8</span><span class="q-lbl">testes</span></div>
+                <div class="q-card"><span class="q-num ok">7</span><span class="q-lbl">passando</span></div>
+                <div class="q-card"><span class="q-num red">1</span><span class="q-lbl">falhas</span></div>
+                <div class="q-card"><span class="q-num orange">0</span><span class="q-lbl">warnings</span></div>
+              </div>
+              <div class="progress-wrap">
+                <div class="progress-label">
+                  <span>Testes passando</span><span>88%</span>
+                </div>
+                <div class="progress-bar">
+                  <div class="progress-fill red"
+                       style="width:88%"></div>
+                </div>
+              </div>
+            </div>
+            <div class="drawer-section readme-section">
+              <div class="section-label">Documentação do projeto</div>
+              <div class="readme-content"><h1 id="projeto-automacao-elt">🏝️ Projeto: Automação  (ELT)</h1>
+<h2 id="visao-geral">📌 Visão Geral</h2>
+<p>Este projeto automatiza a extração, transformação e reporte de dados. Ele substitui um script Python monolítico por uma arquitetura moderna de dados (Modern Data Stack), garantindo governança, qualidade e observabilidade.</p>
+<h2 id="arquitetura-do-projeto">🏗️ Arquitetura do Projeto</h2>
+<p>A solução está dividida em três camadas orquestradas pelo <strong>Airflow</strong>:</p>
+<ol>
+<li><strong>Ingestão (Airbyte):</strong> Sincroniza a lista de CNPJs de referência a partir de um Google Sheets para o schema <code>staging</code> no PostgreSQL.</li>
+<li><strong>Transformação (dbt):</strong> Realiza o JOIN entre a lista de CNPJs e as tabelas de vendas/produtos da camada <code>data_silver</code>, consolidando os indicadores na tabela <code>data_gold.</code>.</li>
+<li><strong>Reverse ETL (Python):</strong> Um script leve lê a tabela Gold e atualiza a planilha de reporte final para o time de , além de gerar um backup em <code>.parquet</code>.</li>
+</ol>
+<h2 id="tecnologias-utilizadas">🛠️ Tecnologias Utilizadas</h2>
+<ul>
+<li><strong>Airbyte:</strong> Ingestão de dados de fontes externas.</li>
+<li><strong>dbt (Data Build Tool):</strong> Transformação e modelagem SQL.</li>
+<li><strong>Python:</strong> Scripts de integração e automação.</li>
+<li><strong>Elementary:</strong> Monitoramento de saúde e qualidade dos dados.</li>
+<li><strong>Airflow:</strong> Orquestração de todo o pipeline.</li>
+</ul>
+<h2 id="indicadores-calculados">📊 Indicadores Calculados</h2>
+<ul>
+<li><strong>vl_vendido:</strong> Soma de <code>Quantidade * Preço Fábrica</code>.</li>
+<li><strong>un_vendida:</strong> Total de unidades setorizadas.</li>
+<li><strong>qtd_distintas:</strong> Contagem de SKUs (EANs) únicos por período.</li>
+</ul>
+<h2 id="qualidade-de-dados">🧪 Qualidade de Dados</h2>
+<p>Implementamos testes automatizados via dbt para garantir:<br />
+- <strong>Unicidade:</strong> Chave composta por <code>CNPJ + Mes_Ano</code>.<br />
+- <strong>Não Nulidade:</strong> Campos essenciais nunca vazios.<br />
+- <strong>Integridade:</strong> Valores de venda e unidades sempre positivos.</p>
+<h2 id="como-executar">🚀 Como Executar</h2>
+<p>A execução é automática via Airflow, mas para rodar manualmente:</p>
+<pre><code class="language-bash"># Para atualizar as transformações
+dbt run --select tag:teste
+
+# Para rodar os testes de qualidade
+dbt test --select tag:teste
+</code></pre>
+<hr />
+<p><strong>Mantenedor:</strong> Sisnando Jr.<br />
+<strong>Tags:</strong> <code>#Teste</code> <code>#Setor</code> <code>#Gold</code><br />
+```</p></div>
+            </div>
+          </div>
+          <div class="drawer-footer">
+            <a href="/static/projeto_teste_3/elementary_report.html?v=1774559901"
+               class="report-btn" target="_blank">
+              Ver relatório →
+            </a>
+          </div>
+        </div>
+        <div class="drawer" id="drawer-projeto_setor">
+          <div class="drawer-header">
+            <div class="drawer-header-top">
+              <span class="drawer-icon">📈</span>
+              <span class="drawer-title">Projeto 1</span>
+              <span class="drawer-badge">setor</span>
+              <button class="drawer-close" onclick="closeDrawer()">✕</button>
+            </div>
+            <div class="drawer-meta">
+              projeto_projeto_setor &nbsp;•&nbsp; atualizado em 2026-03-26
+              &nbsp;•&nbsp;
+              <span class="drawer-status-pill error">error</span>
+            </div>
+          </div>
+          <div class="drawer-body">
+            <div class="drawer-section">
+              <div class="section-label">Resumo de qualidade</div>
+              <div class="quality-grid">
+                <div class="q-card"><span class="q-num">143</span><span class="q-lbl">testes</span></div>
+                <div class="q-card"><span class="q-num ok">109</span><span class="q-lbl">passando</span></div>
+                <div class="q-card"><span class="q-num red">13</span><span class="q-lbl">falhas</span></div>
+                <div class="q-card"><span class="q-num orange">18</span><span class="q-lbl">warnings</span></div>
+              </div>
+              <div class="progress-wrap">
+                <div class="progress-label">
+                  <span>Testes passando</span><span>76%</span>
+                </div>
+                <div class="progress-bar">
+                  <div class="progress-fill red"
+                       style="width:76%"></div>
+                </div>
+              </div>
+            </div>
+            <div class="drawer-section readme-section">
+              <div class="section-label">Documentação do projeto</div>
+              <div class="readme-content"><h1 id="projeto-sell-out-setor">🚀 Projeto Sell-Out setor</h1>
+<h2 id="1-objetivos-do-projeto">1. Objetivos do Projeto</h2>
+<p>O objetivo principal deste ecossistema é a <strong>centralização e padronização dos dados de vendas (Sell-Out)</strong> provenientes de múltiplos distribuidores. O projeto visa eliminar a inconsistência de dados manuais e fornecer uma "única fonte da verdade" para análise de performance setor e de estoque.</p>
+<ul>
+<li><strong>Integridade Referencial:</strong> Garantir que cada venda esteja vinculada a um distribuidor e vendedor válido.</li>
+<li><strong>Qualidade Cadastral:</strong> Automação da limpeza de documentos (CNPJ) e enriquecimento de localizações (UF).</li>
+<li><strong>Confiabilidade de Negócio:</strong> Detecção de anomalias em volume de vendas e datas de atualização defasadas (<em>Freshness</em>).</li>
+</ul>
+<hr />
+<h2 id="2-estrutura-do-projeto-arquitetura-medalhao">2. Estrutura do Projeto (Arquitetura Medalhão)</h2>
+<p>O projeto é organizado dentro do Data Warehouse (PostgreSQL) seguindo três níveis de maturidade:</p>
+<h3 id="a-camada-bronze-landing-raw"><strong>A. Camada Bronze (Landing / Raw)</strong></h3>
+<ul>
+<li><strong>Função:</strong> Receber os dados exatamente como vêm da API via Airbyte.</li>
+<li><strong>Processo:</strong> Carga Incremental (Append).</li>
+<li><strong>Destaque:</strong> Preservação dos campos técnicos do Airbyte (<code>_airbyte_emitted_at</code>) para fins de auditoria e debugging.</li>
+</ul>
+<h3 id="b-camada-silver-staging-clean"><strong>B. Camada Silver (Staging &amp; Clean)</strong></h3>
+<ul>
+<li><strong>Função:</strong> Limpeza, tipagem e deduplicação.</li>
+<li><strong>Transformações:</strong> * Uso de <strong>Macros dbt</strong> para padronizar CNPJs (removendo pontos e traços).<ul>
+<li>Lógica de <strong>Deduplicação</strong> via SQL (<code>ROW_NUMBER()</code>) para garantir que, se um registro foi atualizado na fonte, apenas a versão mais recente chegue à frente.</li>
+<li>Conversão de fusos horários e tratamento de strings.</li>
+</ul>
+</li>
+</ul>
+<h3 id="c-camada-gold-marts-analytics"><strong>C. Camada Gold (Marts / Analytics)</strong></h3>
+<ul>
+<li><strong>Função:</strong> Disponibilização dos dados para ferramentas de BI.</li>
+<li><strong>Modelagem:</strong> Star Schema (Fatos e Dimensões).<ul>
+<li><code>fct_vendas</code>: Transações de vendas limpas e únicas.</li>
+<li><code>dim_calendario</code>: Calendário corporativo gerado via dbt.</li>
+<li><code>dim_empresas</code>: Cadastro enriquecido de distribuidores.</li>
+</ul>
+</li>
+</ul>
+<hr />
+<h2 id="3-tecnologias-e-ferramentas">3. Tecnologias e Ferramentas</h2>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Tecnologia</th>
+<th style="text-align: left;">Aplicação</th>
+<th style="text-align: left;">Benefício</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><strong>Airbyte</strong></td>
+<td style="text-align: left;">Ingestão ELT</td>
+<td style="text-align: left;">Conectividade rápida com APIs e gerenciamento nativo de estado incremental.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Airflow</strong></td>
+<td style="text-align: left;">Orquestração</td>
+<td style="text-align: left;">Automação de pipelines complexos com dependências entre extração e transformação.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>dbt (v1.10.x)</strong></td>
+<td style="text-align: left;">Transformação</td>
+<td style="text-align: left;">SQL versionado, testes automatizados e documentação como código.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Elementary</strong></td>
+<td style="text-align: left;">Observabilidade</td>
+<td style="text-align: left;">Monitoramento de anomalias e dashboards de saúde dos dados.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Python</strong></td>
+<td style="text-align: left;">Scripts de Suporte</td>
+<td style="text-align: left;">Consultas a APIs externas (BrasilAPI) e utilitários de sync para o Airbyte.</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="4-estrategia-de-qualidade-data-quality">4. Estratégia de Qualidade (Data Quality)</h2>
+<p>A confiança nos dados é mantida através de três níveis de validação:</p>
+<ol>
+<li><strong>Testes de Schema (dbt):</strong> Garante que campos como <code>id_venda</code> sejam únicos e não nulos.</li>
+<li><strong>Testes de Expressão:</strong> Macros que validam se um CNPJ tem 14 dígitos e se os valores de venda não são negativos.</li>
+<li><strong>Monitoramento de Freshness:</strong> Alertas automáticos caso os dados de um distribuidor não cheguem no intervalo esperado (ex: 8 horas).</li>
+</ol>
+<hr />
+<h2 id="5-fluxo-de-operacao-pipeline">5. Fluxo de Operação (Pipeline)</h2>
+<p>O ciclo de vida de um dado neste projeto segue o fluxo:<br />
+1.  <strong>Agendamento:</strong> Airflow desperta a DAG.<br />
+2.  <strong>Sync:</strong> O script <code>airbyte_utils</code> dispara a sincronização e aguarda o sucesso do job.<br />
+3.  <strong>Build:</strong> O dbt executa os modelos e cria as tabelas Gold.<br />
+4.  <strong>Audit:</strong> O dbt testa os resultados.<br />
+5.  <strong>Alert:</strong> O Elementary reporta qualquer falha encontrada no processo para o time de engenharia.</p></div>
+            </div>
+          </div>
+          <div class="drawer-footer">
+            <a href="/static/projeto_setor/elementary_report.html?v=1774559901"
+               class="report-btn" target="_blank">
+              Ver relatório →
+            </a>
+          </div>
+        </div>
+</div>
+
+<script>
+  let tagAtiva = 'all';
+
+  function buscar() {
+    const q = document.getElementById('search').value.toLowerCase();
+    document.querySelectorAll('.project-card').forEach(c => {
+      c.style.display = (c.innerText.toLowerCase().includes(q) &&
+        (tagAtiva === 'all' || c.dataset.tag === tagAtiva)) ? 'flex' : 'none';
+    });
+  }
+
+  function filtrar(tag, btn) {
+    tagAtiva = tag;
+    document.querySelectorAll('.filters button').forEach(b => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    buscar();
+  }
+
+  function openDrawer(slug) {
+    document.querySelectorAll('.drawer').forEach(d => d.classList.remove('active'));
+    const drawer = document.getElementById('drawer-' + slug);
+    if (drawer) {
+      drawer.classList.add('active');
+      document.getElementById('overlay').classList.add('open');
+    }
+  }
+
+  function closeDrawer() {
+    document.getElementById('overlay').classList.remove('open');
+    document.querySelectorAll('.drawer').forEach(d => d.classList.remove('active'));
+  }
+
+  function closeOnBg(e) {
+    if (e.target === document.getElementById('overlay')) closeDrawer();
+  }
+
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDrawer(); });
+
+  function toggleFavorite(el) {
+    const id = el.closest('.project-card').dataset.title;
+    let favs = JSON.parse(localStorage.getItem('favorites') || '[]');
+    if (favs.includes(id)) { favs = favs.filter(x => x !== id); el.innerText = '⭐'; }
+    else { favs.push(id); el.innerText = '🌟'; }
+    localStorage.setItem('favorites', JSON.stringify(favs));
+  }
+
+  window.onload = () => {
+    const favs = JSON.parse(localStorage.getItem('favorites') || '[]');
+    document.querySelectorAll('.project-card').forEach(c => {
+      if (favs.includes(c.dataset.title)) c.querySelector('.favorite').innerText = '🌟';
+    });
+  };
+</script>
+</body>
+</html>
